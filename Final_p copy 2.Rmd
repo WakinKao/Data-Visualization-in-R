@@ -1,0 +1,289 @@
+---
+title: "Final Project"
+author: "Huajian Gao"
+date: "`r Sys.time()`"
+output: 
+  html_document: 
+    toc: TRUE
+    toc_float: TRUE
+    theme: cosmo
+---
+
+```{r setup, include=FALSE}
+knitr::opts_chunk$set(echo = TRUE)
+```
+
+#The code for putting this table at the start was copied from class note (Class4)
+![Correlation table](../data/correlation table.png)
+
+This is a correlation table of gender, parenting style, feeling of loneliness, and attitude towards aloneness.
+
+# 1. Introduction
+Loneliness is a distressing feeling due to the discrepancy between actual social relationships and desired social relationships (Hawkley & Cacioppo, 2010), which was detrimental to the mental and physical health of human beings (Hawkley & Cacioppo, 2010). There are two sub-types of loneliness: social loneliness and emotional loneliness. Social loneliness is believed to result from unsatisfied social relationships while emotional loneliness is caused by a lack of a close emotional attachment relationship (DiTommaso & Spinner, 1993). Identifying the risk factors can alleviate the detrimental effect caused by loneliness (Masi et al., 2011). Parental warmth and control, an important indicator of parenting style, are considered to significantly influence children’s social relationship and emotional development, according to the attachment theory (Ainsworth, 1979; Bowlby, 1988). Therefore, it is necessary to examine the potential association between parenting style (indexed as parental warmth and parental control/overprotection) and feeling of loneliness. 
+
+In addition, questions regarding gender differences in loneliness and whether males or females experience more loneliness are still under debate (Maes et al, 2019; Martel, 2013; Rotenberg & Hymel, 1999). 
+
+In the current project, the following research questions are tested: 1. Do college students of different gender feel a different level of loneliness? 2. Do college students of different gender present different attitudes towards aloneness? 3. Do perceived parenting styles during childhood and adolescence related to their perceived loneliness from parents and peers? To provide answers to the above questions, analysis regarding 1) the connection between parenting styles and loneliness and 2) the gender differences in loneliness and preference in aloneness will be conducted.
+
+# 2. Method
+A descriptive analysis will be conducted first to present a whole picture of the current data set. A correlation analysis will be conducted followed. A bar plot will be generated to compare gender differences in feeling or loneliness and attitude towards aloneness. Lastly, the psychometrics properties of the two selected scales will be examined.
+
+# 3. Data
+The data was collected through EDP subject pool. Participants who consented to participate in the study were asked to answer questionnaires regarding their coping strategies, emotional autonomy, loneliness, basic need satisfaction, parental bonding, and demographics (age and gender). The survey was conducted through Qualtrics.
+
+## 3.1 Load packages
+```{r}
+library(tidyverse)
+library(dplyr)
+library(tidyverse)
+library(skimr)
+library(lubridate)
+library(ggplot2)
+library(broom)
+library(car)
+library(psych)
+library(lavaan)
+library(GGally)
+```
+
+## 3.2 Import Data
+```{r}
+Final_p <- read_csv(file = "../data/Final_p.csv")
+str(Final_p)
+```
+
+## 3.3 Data description
+- 'Q2' - Consent of participation
+- 'Q4' - Coping strategies - '1 - I usually don't do this at all; 4 - I usually do this a lot'
+- 'Q6' - Loneliness and aloneness scale for children and adolescents (LACA; Marcoen & Brumagne, 1985) - '1 - Often; 4 - Never'
+- 'Q10' - Emotional autonomy scale (EAS; Steinberg & Silverberg, 1986) '1 - Strongly disagree; 4 - Strongly agree'
+- 'Q11' - Need satisfaction scale (NSS; La Guardia et al., 2000) '1 - Not at all satisfied; 7 - Very satisfied'
+- 'Q12' - Parental bonding instrument (PBI; Parker et al., 1979) '1 - Very unlike; 4 - Very like'
+- 'Q15' - Gender - '1 - Male, 2 - Female. 3 - Other'
+- 'Q16' - Age
+
+
+## 3.4 Data cleaning and preparation
+The first step of cleaning the data is to remove some irrelevant system generated columns (e.g., user language, start date, end date, etc.).
+The second step is to remove those who disagreed with continuing with answering the questionnaire (Q2 = 2).
+The third step is to remove the answers of those who didn't finish the entire questionnaire (Progress != 100).
+The fourth step is to restrict age range between 18-23 years old, and gender for male and female.
+The fifth step is to remove N/As.
+As the last step, subsets will be created and scores for each scale will be calculated.
+```{r}
+#remove system generated columns and clean N/As
+Final_pc <- Final_p %>% 
+  filter(Duration__in_seconds_ > 240, Finished == 1, Q2 == 1, Progress == 100, Q15 != 3, Q16 <= 25, Q16 >= 18) %>%
+  select(-StartDate, -EndDate, -Status, -RecordedDate, -RecipientLastName, -RecipientFirstName, -RecipientEmail, -ExternalReference, -DistributionChannel, -UserLanguage, -Duration__in_seconds_, -Finished, -Q2, -Progress)
+
+Gender <- Final_pc$Q15
+Age <- Final_pc$Q16
+
+str(Final_pc)
+```
+
+Build subsets for each scale and calculate scores
+```{r}
+coping <- Final_pc %>% select(starts_with("Q4_"))
+LACA <- Final_pc %>% select(starts_with("Q6_"))
+EAS <- Final_pc %>% select(starts_with("Q10_"))
+NSS <- Final_pc %>% select(starts_with("Q11_"))
+PBI <- Final_pc %>% select(starts_with("Q12_"))
+   
+#Score of dimensions in PBI
+#Reverse code item 2, 4, 14, 16, 18, 24, 3, 7, 15, 21, 22, 25
+keys_PBI <- c(1,-1,-1,-1,1,1,-1,1,1,1,1,1,1,-1,-1,-1,1,-1,1,1,-1,-1,1,-1,-1)
+PBIR <- reverse.code(keys_PBI, PBI)
+PBIR <- data.frame(PBIR)
+Overprot <- select(PBI, 3, 7, 15, 21, 22, 25, 8, 9, 10, 13, 19, 20, 23)
+Care <- select(PBI, 1, 5, 6, 11, 12, 17, 2, 4, 14, 16, 18, 24)
+
+#Score of dimensions in LACA
+#Reverse code item 1, 3, 16, 25, 30, 37, 38, 43, 48
+keys_LACA <- c(-1,1,-1,1,1,1,1,1,1,1,1,1,1,1,1,-1,1,1,1,1,1,1,1,1,-1,1,1,1,1,-1,1,1,1,1,1,1,-1,-1,1,1,1,1,-1,1,1,1,1,-1)
+LACAR <- reverse.code(keys_LACA, LACA)
+LACAR <- data.frame(LACAR)
+LPeer <- select(LACAR, 4, 5, 7, 9, 15, 17, 23, 27, 33, 35, 41, 47)
+LPart <- select(LACAR, 1, 3, 11, 16, 18, 25, 30, 37, 38, 43, 45, 48)
+ANeg <- select(LACAR, 8, 10, 12, 14, 20, 22, 24, 29, 32, 34, 39, 42)
+APos <- select(LACAR, 2, 6, 13, 19, 21, 26, 28, 31, 36, 40, 44, 46)
+
+```
+
+# 4. Descriptive Analysis
+## 4.1 Save a new data frame for analysis
+```{r}
+Final_pn <- 
+  mutate(Overprot, Overprot = rowSums(Overprot)) %>% 
+  mutate(Care, Care = rowSums(Care)) %>% 
+  mutate(LPeer, LPeer = rowSums(LPeer)) %>% 
+  mutate(LPart, LPart = rowSums(LPart)) %>% 
+  mutate(ANeg, ANeg = rowSums(ANeg)) %>% 
+  mutate(APos, APos = rowSums(APos)) %>% 
+  mutate(Final_pc, Gender)
+
+Final_pn <- select(Final_pn, c('Gender', 'Overprot', 'Care', 'LPeer', 'LPart', 'ANeg', 'APos'))
+summary(Final_pn)
+```
+Introduction to the variables (Marcoen & Brumagne, 1985; Parker et al., 1979):
+  - Overprot (overprotection/control): parents being control and demanding to children;
+  - Care: parents being warm to children, not indifferent;
+  - LPeer (Peer-related loneliness): The loneliness feeling in the relationship with peers;
+  - LPart (Parent-related loneliness): The loneliness feeling in the relationship with parents;
+  - ANeg (Negative attitude towards loneliness): Negative attitude towards aloneness;
+  - APos (Positive attitude towards loneliness): Positive attitude towards aloneness.
+  
+## 4.2 Correlation table
+```{r}
+ggpairs (Final_pn)
+```
+
+According to the correlation table, there is no significant correlation between any dimensions of perceived parenting style and feeling of loneliness There is also no significant correlation between perceived parenting style and attitude on aloneness. The result indicated a positive correlation between parent-related loneliness and peer-related loneliness. Parent-related loneliness also positively correlated with positive attitude towards aloneness. In addition, there is significant positive correlation between parental care and parental control. According to previous research (Parker et al., 1979; Ngai et al., 2018), parental care and parental control are suggested as two interacted dimensions.
+
+## 4.3 Comparison between gender on LACA
+Sum score of each dimension and present the score group by gender in bar plots
+The codes in this section are from Class6.
+```{r}
+SumM <- Final_pn %>% 
+  filter(Gender == 1) %>%
+  select(-Gender) %>% 
+  data.frame()
+MeanM <- colSums(SumM) / nrow(SumM)
+data.frame(MeanM)
+
+SumF <- Final_pn %>% 
+  filter(Gender == 2) %>% 
+  select(-Gender) %>% 
+  data.frame()
+MeanF <- colSums(SumF) / nrow(SumF)
+data.frame(MeanF)
+
+SumS <- rbind(MeanM, MeanF)
+data.frame(SumS)
+
+df <- data.frame(Gender = c(1, 2))
+SumN <- cbind(SumS, df)
+data.frame(SumN)
+
+SumN <- SumN %>% 
+  mutate(Gender = factor(Gender, levels = c("1", "2"), labels = c("Male", "Female")))
+str(SumN)
+
+SumN %>% 
+  ggplot(mapping = aes(x = Gender, y = Overprot)) +
+  geom_bar(position = "dodge", stat = "identity") +
+  theme(legend.position = "right") +
+  geom_abline (intercept = 32.352, slope = 0)
+SumN %>% 
+  ggplot(mapping = aes(x = Gender, y = Care)) +
+  geom_bar(position = "dodge", stat = "identity") +
+  theme(legend.position = "right") +
+  geom_abline (intercept = 28.725, slope = 0)
+SumN %>% 
+  ggplot(mapping = aes(x = Gender, y = LPeer)) +
+  geom_bar(position = "dodge", stat = "identity") +
+  theme(legend.position = "right") +
+  geom_abline (intercept = 31.291, slope = 0)
+SumN %>% 
+  ggplot(mapping = aes(x = Gender, y = LPart)) +
+  geom_bar(position = "dodge", stat = "identity") +
+  theme(legend.position = "right") +
+  geom_abline (intercept = 37.092, slope = 0)
+SumN %>% 
+  ggplot(mapping = aes(x = Gender, y = APos)) +
+  geom_bar(position = "dodge", stat = "identity") +
+  theme(legend.position = "right") +
+  geom_abline (intercept = 25.201, slope = 0)
+SumN %>% 
+  ggplot(mapping = aes(x = Gender, y = ANeg)) +
+  geom_bar(position = "dodge", stat = "identity") +
+  theme(legend.position = "right") +
+  geom_abline (intercept = 27.021, slope = 0)
+```
+
+According to the bar plot, female reported more parent-related loneliness. Male reported both higher positive attitude and higher negative attitude regarding being alone. 
+
+# 5. Psychometrics
+The purpose of this section is to examine if the Parental Bonding Scale (PBI) and the Loneliness and Aloneness Scale for Children and Adolescents (LACA) remain good reliability and validity under current samples.
+The codes in this section are learned from notes in Class12.
+
+## 5.1. Reliability
+```{r}
+#Reliability of PBI - Coefficient Alpha
+psych::alpha(PBIR)
+
+#Reliability of LACA - Coefficient Alpha
+psych::alpha(LACAR)
+```
+According to the reliability result, the Cronbach's alpha of PBI is 0.70 and the Cronbach's alpha of LACA is 0.91. This coefficients of both scales indicate good reliability. 
+
+## 5.2 Validity
+```{r}
+#Confirmatory Factor Analysis (PBI)
+cfa_model <- '
+  overprotect =~ Q12_3 + Q12_7 + Q12_8 + Q12_9 + Q12_10 + Q12_13 + Q12_15 + Q12_19 + Q12_20 + Q12_21 + Q12_22 + Q12_23 + Q12_25
+  care =~ Q12_1 + Q12_2 + Q12_4 + Q12_5 + Q12_6 + Q12_11 + Q12_12 + Q12_14 + Q12_16 + Q12_17 + Q12_18 + Q12_24'
+
+colnames(PBIR) <- paste(rep("Q12_", 25), 1:25, sep = "")
+cfa_PBI <- lavaan::cfa(model = cfa_model, data = PBIR, ordered = colnames(PBIR))
+summary(cfa_PBI, standardize = TRUE, fit.measures = TRUE)
+
+#Confirmatory Factor Analysis (LACA)
+cfa_model_LACA <- '
+  LPeer =~ Q6_4 + Q6_5 + Q6_7 + Q6_9 + Q6_15 + Q6_17 + Q6_23 + Q6_27 + Q6_33 + Q6_35 + Q6_41 + Q6_47
+  LPart =~ Q6_1 + Q6_3 + Q6_11 + Q6_16 + Q6_18 + Q6_25 + Q6_30 + Q6_37 + Q6_38 + Q6_43 + Q6_45 + Q6_48
+  ANeg =~ Q6_8 + Q6_10 + Q6_12 + Q6_14 + Q6_20 + Q6_22 + Q6_24 + Q6_29 + Q6_32 + Q6_34 + Q6_39 + Q6_42
+  APos =~ Q6_2 + Q6_6 + Q6_13 + Q6_19 + Q6_21 + Q6_26 + Q6_28 + Q6_31 + Q6_36 + Q6_40 + Q6_44 + Q6_46'
+
+colnames(LACAR) <- paste(rep("Q6_", 48), 1:48, sep = "")
+cfa_LACA <- lavaan::cfa(model = cfa_model_LACA, data = LACAR, ordered = colnames(LACAR))
+summary(cfa_LACA, standardize = TRUE, fit.measures = TRUE)
+```
+According to the result of CFA of Parental Bonding Instrument (PBI), CFI = 0.971 > 0.95; RMSEA = 0.115 > 0.05; SRMR = 0.101 > 0.08. The result indicates that the validity of this scale is not satisfying under current sample. This may explain the positive correlation between parental care and parental control.
+
+According to the result of CFA of Loneliness and Aloneness scale for Children and Adolescents (LACA), CFI = 0.899 < 0.95; RMSEA = 0.129 > 0.05; SRMR = 0.118 > 0.08. The result indicates that the validity of this scale is not satisfying under current sample. 
+
+# 6. Discussion
+Firstly, there is no significant relationship between loneliness and parenting style. Secondly, the correlation result indicated that parent-related loneliness is positively correlated with peer-related loneliness. This may indicate that while individuals feel loneliness regarding their relationship with parents, the individual will also feel loneliness regarding their relationship with peers. The feeling of loneliness is general and not necessarily distinguished in the relationship between parents and peers.
+
+In the psychometrics section, both scales show good reliability. However, both scales do not show good validity. For the loneliness scale, since this scale is developed based on the samples from Belgium, the words of each item in the scale may affect the validity of the scale. In addition, the scale was designed for children and adolescents. The participants in this project are college students who are emerging adults. Thus, the age range may also influence the validity of the scale. The aforementioned reasons may be the reasons why no significant correlation was found between loneliness and parenting style.
+
+The main limitation for this project is that the chosen questionnaire is not completely suitable for the sample characteristics in terms of the age range and the specific culture difference. This may largely impact the results in validity analysis of the scales. As Panayiotou et al (2021) suggested, chosen scales should fit for the targeted age range. Questionnaires should also developed under similar cultural background. In order to testify the association between parenting style and individual’s loneliness level, more investigations are needed using measurements with better psychometrical indicators
+
+# 7. References
+Ainsworth, M. (1979). Infant–mother attachment. American Psychologist, 34(10), 932–937. https://doi.org/10.1037/0003-066x.34.10.932
+
+Bowlby, J. (1988). A secure base: Parent-child attachment and healthy human development. Basic Books.
+
+Carver, C. S., Scheier, M. F. & Weintraub, J. K. (1989). Assessing coping strategies a theoretically based approach. Journal of Personality and Social Psychology, 56(2), 267–283.
+
+DiTommaso, E. & Spinner, B. (1993). The development and initial validation of the Social and Emotional Loneliness Scale for Adults (SELSA). Personality and Individual Differences, 14(1), 127–134. https://doi.org/10.1016/0191-8869(93)90182-3
+
+Hawkley, L. C. & Cacioppo, J. T. (2010). Loneliness Matters: A Theoretical and Empirical Review of Consequences and Mechanisms. Annals of Behavioral Medicine, 40(2), 218–227. https://doi.org/10.1007/s12160-010-9210-8
+
+La Guardia, J. G., Ryan, R. M., Couchman, C. E. & Deci, E. L. (2000). Within-Person Variation in Security of Attachment: A Self-Determination Theory Perspective on Attachment, Need Fulfillment, and Well-Being. Journal of Personality and Social Psychology, 79(3), 367–384. https://doi.org/10.1037//0022-3514.79.3367
+
+Maes, M., Qualter, P., Vanhalst, J., Noortgate, W. V. den & Goossens, L. (2019). Gender Differences in Loneliness across the Lifespan: A Meta–Analysis. European Journal of Personality, 33(6), 642–654. https://doi.org/10.1002/per.2220
+
+Marcoen, A. & Brumagne, M. (1985). Loneliness Among Children and Young Adolescents. Developmental Psychology, 21(6), 1025–1031. https://doi.org/10.1037/0012-1649.21.6.1025
+
+Martel, M. M. (2013). Sexual selection and sex differences in the prevalence of childhood externalizing and adolescent internalizing disorders. Psychological bulletin, 139(6), 1221.
+
+Masi, C. M., Chen, H.-Y., Hawkley, L. C. & Cacioppo, J. T. (2011). A Meta-Analysis of Interventions to Reduce Loneliness. Personality and Social Psychology Review, 15(3), 219–266. https://doi.org/10.1177/1088868310377394
+
+Ngai, S. S., Cheung, C., Xie, L., Ng, Y., Ngai, H., Liu, Y. & Ho, J. C. (2018). Psychometric Properties of the Parental Bonding Instrument: Data from a Chinese Adolescent Sample in Hong Kong. Journal of Child and Family Studies, 27(7), 2112–2124. https://doi.org/10.1007/s10826-018-1058-8
+
+Panayiotou, M., Badcock, J. C., Lim, M., Banissy, M. J., & Qualter, P. (2021). Measuring loneliness in different age groups: The measurement invariance of the UCLA Loneliness Scale.
+
+Parker, G., Tupling, H. & Brown, L. B. (1979). A Parental Bonding Instrument. British Journal of Medical Psychology, 52(1), 1–10. https://doi.org/10.1111/j.2044-8341.1979.tb02487.x
+
+Rotenberg, K. J., & Hymel, S. (Eds.). (1999). Loneliness in childhood and adolescence. Cambridge University Press.
+
+Schore, A. N. (2001). Effects of a secure attachment relationship on right brain development, affect regulation, and infant mental health. Infant Mental Health Journal, 22(1‐2), 7–66. https://doi.org/10.1002/1097-0355(200101/04)22:1
+
+Steinberg, L. & Silverberg, S. B. (1986). The Vicissitudes of Autonomy in Early Adolescence. Child Development, 57(4), 841–851. https://doi.org/10.1111/j.1467-8624.1986.tb00250.x
+
+
+
+
+
